@@ -7,7 +7,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import {
   DynamoDBDocumentClient,
   GetCommand,
-  ScanCommand,
+  paginateScan,
   PutCommand,
   DeleteCommand,
 } from '@aws-sdk/lib-dynamodb';
@@ -65,13 +65,19 @@ async function listFlowConfigs(
   claims: Record<string, string>
 ): Promise<APIGatewayProxyStructuredResultV2> {
   try {
-    // Get all flow configs from DynamoDB
-    const scanCommand = new ScanCommand({
-      TableName: env.FLOW_CONFIGS_TABLE_NAME,
-    });
-
-    const response = await docClient.send(scanCommand);
-    const allItems = response.Items || [];
+    // A scan returns 1 MB at a time, which a few large flow configs can fill
+    const allItems: Record<string, string>[] = [];
+    const pages = paginateScan(
+      { client: docClient },
+      {
+        TableName: env.FLOW_CONFIGS_TABLE_NAME,
+        ProjectionExpression: '#id, #description',
+        ExpressionAttributeNames: { '#id': 'id', '#description': 'description' },
+      }
+    );
+    for await (const page of pages) {
+      allItems.push(...(page.Items ?? []));
+    }
 
     // Filter out settings record and get only flow configs
     const flowConfigs = allItems.filter((item) => item.id !== 'application-settings');
