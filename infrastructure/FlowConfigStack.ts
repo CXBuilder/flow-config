@@ -193,6 +193,14 @@ export interface FlowConfigStackProps extends cdk.StackProps {
    * @default true
    */
   readonly associate3pApp?: boolean;
+
+  /**
+   * Log the incoming event of every Lambda function, for troubleshooting.
+   * Sign-in tokens are redacted. The events still hold request bodies and, for
+   * the Connect Lambda, contact data such as phone numbers and attributes.
+   * @default false
+   */
+  readonly logEvents?: boolean;
 }
 
 export class FlowConfigStack extends cdk.Stack {

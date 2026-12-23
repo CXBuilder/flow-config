@@ -115,16 +115,20 @@ export class Api extends Construct {
       apiDefinition: ApiDefinition.fromInline(spec),
     });
 
-    // Grant API Gateway permission to invoke Lambda functions
-    const apiGatewayPrincipal = new ServicePrincipal(
-      'apigateway.amazonaws.com'
-    );
-    initLambda.grantInvoke(apiGatewayPrincipal);
-    usersLambda.grantInvoke(apiGatewayPrincipal);
-    flowConfigLambda.grantInvoke(apiGatewayPrincipal);
-    previewSpeechLambda.grantInvoke(apiGatewayPrincipal);
-    settingsLambda.grantInvoke(apiGatewayPrincipal);
-    staticLambda.grantInvoke(apiGatewayPrincipal);
+    // Allow this API, and no other, to invoke the Lambda functions
+    for (const lambda of [
+      initLambda,
+      usersLambda,
+      flowConfigLambda,
+      previewSpeechLambda,
+      settingsLambda,
+      staticLambda,
+    ]) {
+      lambda.addPermission('InvokeByRestApi', {
+        principal: new ServicePrincipal('apigateway.amazonaws.com'),
+        sourceArn: this.restApi.arnForExecuteApi(),
+      });
+    }
 
     this.url = this.vpcEndpoint
       ? `https://${this.restApi.restApiId}-${this.vpcEndpoint.vpcEndpointId}.execute-api.${stack.region}.amazonaws.com/prod`

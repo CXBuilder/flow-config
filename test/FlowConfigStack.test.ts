@@ -212,4 +212,50 @@ describe('FlowConfigStack', () => {
       );
     });
   });
+
+  describe('API Gateway invoke permissions', () => {
+    it('should let only this REST API invoke the API functions', () => {
+      const stack = new FlowConfigStack(new cdk.App(), 'TestStack', minimalProps);
+      const template = Template.fromStack(stack);
+      const [restApiId] = Object.keys(
+        template.findResources('AWS::ApiGateway::RestApi')
+      );
+
+      const permissions = Object.values(
+        template.findResources('AWS::Lambda::Permission', {
+          Properties: { Principal: 'apigateway.amazonaws.com' },
+        })
+      );
+      expect(permissions).toHaveLength(6);
+      for (const { Properties } of permissions) {
+        expect(JSON.stringify(Properties.SourceArn)).toContain(
+          `{"Ref":"${restApiId}"},"/*/*/*"`
+        );
+      }
+    });
+  });
+
+  describe('logEvents', () => {
+    const logEventValues = (logEvents?: boolean) => {
+      const stack = new FlowConfigStack(new cdk.App(), 'TestStack', {
+        ...minimalProps,
+        prod: true,
+        logEvents,
+      });
+      const functions = Template.fromStack(stack).findResources(
+        'AWS::Lambda::Function'
+      );
+      return Object.values(functions)
+        .map((f) => f.Properties.Environment?.Variables?.POWERTOOLS_LOGGER_LOG_EVENT)
+        .filter((value) => value !== undefined);
+    };
+
+    it('should be off by default', () => {
+      expect(new Set(logEventValues())).toEqual(new Set(['false']));
+    });
+
+    it('should turn event logging on', () => {
+      expect(new Set(logEventValues(true))).toEqual(new Set(['true']));
+    });
+  });
 });
