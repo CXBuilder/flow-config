@@ -205,6 +205,27 @@ describe('FlowConfig.handler Unit Tests', () => {
       expect(body.items[0].id).toBe(testFlowConfig.id);
       expect(body.items[0].id).not.toBe('application-settings');
     });
+
+    it('should return flow configs from every page', async () => {
+      ddbDocMock
+        .on(ScanCommand)
+        .resolvesOnce({
+          Items: [testFlowConfig],
+          LastEvaluatedKey: { id: testFlowConfig.id },
+        })
+        .resolvesOnce({ Items: [{ ...testFlowConfig, id: 'test-config-002' }] });
+
+      const result = await handler(makeEvent('GET', '/api/flow-config'));
+
+      const body = JSON.parse(result.body || '{}');
+      expect(body.items.map((item: FlowConfig) => item.id)).toEqual([
+        'test-config-001',
+        'test-config-002',
+      ]);
+      expect(ddbDocMock).toHaveReceivedNthCommandWith(2, ScanCommand, {
+        ExclusiveStartKey: { id: testFlowConfig.id },
+      });
+    });
   });
 
   describe('GET /api/flow-config/{id} (Get Specific Flow Config)', () => {

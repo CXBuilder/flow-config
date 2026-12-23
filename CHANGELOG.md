@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Scope the API Gateway invoke permissions to this REST API.
   - Event logging is now off by default. Set the new `logEvents` prop to `true` to turn it on; sign-in tokens are redacted.
 
+## 2.4.1 (2026-12-23)
+
+- sam.frederick
+  - Fix flow configs missing from the list once the table holds more than 1 MB.
+
 ## 2.4.0 (2026-12-23)
 
 - sam.frederick
