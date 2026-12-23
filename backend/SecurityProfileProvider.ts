@@ -47,6 +47,7 @@ const getProfileApplications = async (
       new ListSecurityProfileApplicationsCommand({
         InstanceId: instanceId,
         SecurityProfileId: profileArn,
+        NextToken: nextToken,
       })
     );
     apps = apps.concat(result.Applications ?? []);
