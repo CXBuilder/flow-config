@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.4.0 (2026-12-23)
+
+- sam.frederick
+  - Work with existing resources, see [Using Existing Resources](./docs/Importing.md). Defaults are unchanged.
+    - `tableName` and `existingTableArn`: name the table, or use one that exists
+    - `tableRemovalPolicy` and `tableDeletionProtection`: control the table without `prod`
+    - `tableKeyArn` and `globalTable.replicaKeyArns`: encrypt the table with your own KMS keys
+    - `createCognitoGroups: false`: do not create the Cognito groups
+  - Deleting the stack leaves access of the Admin security profile to the app if the profile had it before the stack.
+
 ## 2.3.3 (2026-12-23)
 
 - sam.frederick

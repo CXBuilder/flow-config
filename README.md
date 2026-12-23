@@ -77,6 +77,7 @@ FlowConfig separates **configuration** from **logic**. Your contact flow designe
 
 ### 🛠️ I'm a Developer/Architect
 - [Installation & Deployment](./docs/Installation.md) - Get started deploying FlowConfig
+- [Using Existing Resources](./docs/Importing.md) - Bring your own table and Cognito groups, or import them
 - [Architecture](./docs/Architecture.md) - Understand the technical design
 - [Data Model](./docs/DataModel.md) - Explore the data structure
 

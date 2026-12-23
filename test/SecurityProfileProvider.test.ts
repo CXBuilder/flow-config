@@ -60,4 +60,87 @@ describe('SecurityProfileProvider', () => {
       },
     ]);
   });
+
+  describe('access that was there before the stack', () => {
+    const app = {
+      Namespace: 'flow-config',
+      ApplicationPermissions: ['ACCESS'],
+    };
+    const other = { Namespace: 'other', ApplicationPermissions: ['ACCESS'] };
+
+    const send = async (
+      RequestType: string,
+      applications: object[],
+      PhysicalResourceId?: string
+    ) => {
+      connectMock.on(ListSecurityProfilesCommand).resolves({
+        SecurityProfileSummaryList: [{ Name: 'Admin', Arn: 'profile-arn' }],
+      });
+      connectMock
+        .on(ListSecurityProfileApplicationsCommand)
+        .resolves({ Applications: applications });
+      const result = await handler(
+        {
+          ...allow,
+          RequestType,
+          PhysicalResourceId,
+        } as unknown as CloudFormationCustomResourceEvent,
+        {} as Context
+      );
+      return {
+        id: result?.PhysicalResourceId,
+        written: connectMock
+          .commandCalls(UpdateSecurityProfileCommand)
+          .map((call) => call.args[0].input.Applications),
+      };
+    };
+
+    test('Create records it in the physical ID', async () => {
+      expect((await send('Create', [other, app])).id).toBe(
+        'flow-config|preexisting'
+      );
+    });
+
+    test('Create keeps the plain physical ID when it adds the access', async () => {
+      expect((await send('Create', [other])).id).toBe('flow-config');
+    });
+
+    test.each(['flow-config', 'flow-config|preexisting'])(
+      'Update keeps the physical ID %s',
+      async (id) => {
+        expect((await send('Update', [other, app], id)).id).toBe(id);
+      }
+    );
+
+    test('Update to another namespace returns a new physical ID', async () => {
+      expect((await send('Update', [other], 'old-namespace')).id).toBe(
+        'flow-config'
+      );
+    });
+
+    test('Delete leaves it', async () => {
+      const { id, written } = await send(
+        'Delete',
+        [other, app],
+        'flow-config|preexisting'
+      );
+      expect(id).toBe('flow-config|preexisting');
+      expect(written).toEqual([]);
+    });
+
+    test('Delete removes access the stack added, also with an older version', async () => {
+      const { id, written } = await send(
+        'Delete',
+        [other, app],
+        'flow-config'
+      );
+      expect(id).toBe('flow-config');
+      expect(written).toEqual([[other]]);
+    });
+
+    test('Delete after a Create that found no security profile changes nothing', async () => {
+      const { written } = await send('Delete', [other, app], 'a-request-id');
+      expect(written).toEqual([]);
+    });
+  });
 });

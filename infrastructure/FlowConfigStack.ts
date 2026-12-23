@@ -9,6 +9,7 @@ import {
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import { IVpc, ISecurityGroup, ISubnet } from 'aws-cdk-lib/aws-ec2';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import { Key } from 'aws-cdk-lib/aws-kms';
 import { Construct } from 'constructs';
 import { Api } from './api/Api';
 import { Topic } from 'aws-cdk-lib/aws-sns';
@@ -84,6 +85,12 @@ export interface GlobalTableConfig {
    * Only used by the primary region
    */
   readonly replicaRegions?: string[];
+
+  /**
+   * ARN of the customer managed KMS key in each replica region, by region.
+   * Required for every replica region if the stack of the primary region sets `tableKeyArn`.
+   */
+  readonly replicaKeyArns?: { [region: string]: string };
 }
 
 /**
@@ -108,7 +115,53 @@ export interface FlowConfigStackProps extends cdk.StackProps {
    * Who to notify for unhandled exceptions
    */
   readonly alertEmails: string[];
+
+  /**
+   * Turns on termination protection for the stack, and deletion protection and retention for the table.
+   * Set it for any table with live data, unless you set `tableRemovalPolicy` and `tableDeletionProtection`.
+   * @default false
+   */
   readonly prod?: boolean;
+
+  /**
+   * Name of the DynamoDB table.
+   * Changing it on a deployed stack replaces the table with an empty one.
+   * @default - the prefix
+   */
+  readonly tableName?: string;
+
+  /**
+   * ARN of an existing table to use instead of creating one. It needs the partition key `id` (string).
+   * The stack never changes or deletes it. If a customer managed key encrypts it, set `tableKeyArn` too.
+   * Cannot be combined with `globalTable` or the other table settings.
+   * @default - a new table
+   */
+  readonly existingTableArn?: string;
+
+  /**
+   * What happens to the table when it is removed from the stack or the stack is deleted
+   * @default - RETAIN if `prod` is true, otherwise DESTROY
+   */
+  readonly tableRemovalPolicy?: cdk.RemovalPolicy;
+
+  /**
+   * Whether DynamoDB refuses to delete the table and its replicas
+   * @default - the value of `prod`
+   */
+  readonly tableDeletionProtection?: boolean;
+
+  /**
+   * ARN of the customer managed KMS key that encrypts the table in the region of this stack
+   * @default - a key owned by DynamoDB
+   */
+  readonly tableKeyArn?: string;
+
+  /**
+   * Set to false if the groups FlowConfigAdmin, FlowConfigEdit and FlowConfigRead already exist in the user pool.
+   * On a stack that created the groups, this deletes them together with their memberships.
+   * @default true
+   */
+  readonly createCognitoGroups?: boolean;
 
   /**
    * If provided, the API will be deployed in a VPC.
@@ -177,7 +230,6 @@ export class FlowConfigStack extends cdk.Stack {
       alertEmails,
       prod = false,
       lambdaVpcConfig,
-      globalTable,
     } = props;
     super(scope, id, {
       ...props,
@@ -199,7 +251,7 @@ export class FlowConfigStack extends cdk.Stack {
       : undefined;
 
     // DynamoDB table for storing flow configs
-    this.table = this.createTable(prefix, prod, globalTable);
+    this.table = this.createTable();
 
     this.alertTopic = new Topic(this, 'AlertTopic', {
       topicName: `${prefix}-error-alerts`,
@@ -218,7 +270,9 @@ export class FlowConfigStack extends cdk.Stack {
     this.api = new Api(this);
 
     this.userPoolClient = this.createUserPoolClient();
-    this.createUserPoolGroups();
+    if (props.createCognitoGroups !== false) {
+      this.createUserPoolGroups();
+    }
 
     this.associate3pApp();
 
@@ -360,71 +414,87 @@ export class FlowConfigStack extends cdk.Stack {
   }
 
   /**
-   * Create DynamoDB table with optional global table support
+   * Create DynamoDB table with optional global table support, or refer to an existing one
    */
-  private createTable(
-    prefix: string,
-    prod: boolean,
-    globalTable?: GlobalTableConfig
-  ): dynamodb.ITable {
-    const tableName = prefix;
+  private createTable(): dynamodb.ITable {
+    const {
+      prefix,
+      prod = false,
+      globalTable,
+      existingTableArn,
+      tableName = prefix,
+      tableKeyArn,
+      tableDeletionProtection: deletionProtection = prod,
+      tableRemovalPolicy: removalPolicy = prod
+        ? cdk.RemovalPolicy.RETAIN
+        : cdk.RemovalPolicy.DESTROY,
+    } = this.props;
+    const encryptionKey = tableKeyArn
+      ? Key.fromKeyArn(this, 'TableKey', tableKeyArn)
+      : undefined;
 
-    if (!globalTable) {
-      // Single-region table
-      return new dynamodb.TableV2(this, 'Table', {
-        tableName,
-        partitionKey: {
-          name: 'id',
-          type: dynamodb.AttributeType.STRING,
-        },
-        billing: dynamodb.Billing.onDemand(),
-        pointInTimeRecoverySpecification: {
-          pointInTimeRecoveryEnabled: true,
-        },
-        deletionProtection: prod,
-        removalPolicy: prod
-          ? cdk.RemovalPolicy.RETAIN
-          : cdk.RemovalPolicy.DESTROY,
-      });
+    if (globalTable?.replicaKeyArns && !tableKeyArn) {
+      throw new Error('globalTable.replicaKeyArns also needs tableKeyArn');
     }
 
-    if (globalTable.isPrimaryRegion) {
-      // Primary region creates global table with replicas
-      const table = new dynamodb.TableV2(this, 'Table', {
-        tableName,
-        partitionKey: {
-          name: 'id',
-          type: dynamodb.AttributeType.STRING,
-        },
-        billing: dynamodb.Billing.onDemand(),
-        pointInTimeRecoverySpecification: {
-          pointInTimeRecoveryEnabled: true,
-        },
-        deletionProtection: prod,
-        removalPolicy: prod
-          ? cdk.RemovalPolicy.RETAIN
-          : cdk.RemovalPolicy.DESTROY,
-      });
-      if (globalTable.replicaRegions) {
-        for (const region of globalTable.replicaRegions) {
-          table.addReplica({
-            region,
-            deletionProtection: prod,
-            pointInTimeRecoverySpecification: {
-              pointInTimeRecoveryEnabled: true,
-            },
-          });
-        }
+    if (existingTableArn) {
+      const conflicts = (
+        [
+          'globalTable',
+          'tableName',
+          'tableRemovalPolicy',
+          'tableDeletionProtection',
+        ] as const
+      ).filter((name) => this.props[name] !== undefined);
+      if (conflicts.length > 0) {
+        throw new Error(
+          `The stack does not manage the table in existingTableArn, so these have no effect: ${conflicts.join(', ')}`
+        );
       }
-      return table;
-    } else {
-      // Secondary region references existing global table
-      return dynamodb.Table.fromTableArn(
-        this,
-        'Table',
-        `arn:aws:dynamodb:${this.region}:${this.account}:table/${tableName}`
-      );
+      return dynamodb.Table.fromTableAttributes(this, 'Table', {
+        tableArn: existingTableArn,
+        encryptionKey,
+      });
     }
+
+    if (globalTable && !globalTable.isPrimaryRegion) {
+      // Secondary region references existing global table
+      return dynamodb.Table.fromTableAttributes(this, 'Table', {
+        tableArn: `arn:aws:dynamodb:${this.region}:${this.account}:table/${tableName}`,
+        encryptionKey,
+      });
+    }
+
+    // Single-region table, or the primary region of a global table
+    const table = new dynamodb.TableV2(this, 'Table', {
+      tableName,
+      partitionKey: {
+        name: 'id',
+        type: dynamodb.AttributeType.STRING,
+      },
+      billing: dynamodb.Billing.onDemand(),
+      pointInTimeRecoverySpecification: {
+        pointInTimeRecoveryEnabled: true,
+      },
+      deletionProtection,
+      removalPolicy,
+      encryption: encryptionKey
+        ? dynamodb.TableEncryptionV2.customerManagedKey(
+            encryptionKey,
+            globalTable?.replicaKeyArns
+          )
+        : undefined,
+    });
+    for (const region of globalTable?.replicaRegions ?? []) {
+      table.addReplica({
+        region,
+        deletionProtection,
+        pointInTimeRecoverySpecification: {
+          pointInTimeRecoveryEnabled: true,
+        },
+      });
+    }
+    return table;
   }
 
   /**

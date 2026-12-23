@@ -145,6 +145,8 @@ new FlowConfigStack(app, 'FlowConfigStack-Secondary', {
 
 - **vpc**: VPC configuration for private deployment
 - **globalTable**: Global table configuration for multi-region deployment
+- **prod**: Set to `true` for live data. Protects the stack and the table from deletion
+- **tableName**, **existingTableArn**, **tableRemovalPolicy**, **tableDeletionProtection**, **tableKeyArn**, **createCognitoGroups**: See [Using Existing Resources](./Importing.md)
 
 ## Post-Deployment Steps
 
