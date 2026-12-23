@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.5.0 (2026-12-23)
+
+- sam.frederick
+  - Scope the API Gateway invoke permissions to this REST API.
+  - Event logging is now off by default. Set the new `logEvents` prop to `true` to turn it on; sign-in tokens are redacted.
+
 ## 2.4.0 (2026-12-23)
 
 - sam.frederick

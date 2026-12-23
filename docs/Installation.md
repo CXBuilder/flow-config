@@ -140,6 +140,7 @@ new FlowConfigStack(app, 'FlowConfigStack-Secondary', {
 - **cognito.userPoolId**: Cognito user pool identifier
 - **connectInstanceArn**: Amazon Connect instance ARN
 - **alertEmails**: Email addresses for operational alerts
+- **logEvents**: Log the incoming event of every Lambda function, for troubleshooting (default `false`). Sign-in tokens are redacted, but events can hold contact data such as phone numbers
 
 ### Optional Parameters
 

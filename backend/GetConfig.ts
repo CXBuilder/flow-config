@@ -1,6 +1,6 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand } from '@aws-sdk/lib-dynamodb';
-import { logger } from './shared/logger';
+import { logEvent, logger } from './shared/logger';
 import { FlowConfig } from './shared/models';
 import { transformFlowConfig } from './shared/transformFlowConfig';
 
@@ -29,7 +29,7 @@ interface GetConfigEvent {
 export const handler = async (
   event: Partial<GetConfigEvent>
 ): Promise<Record<string, string>> => {
-  logger.info('GetConfig Lambda invoked', { event });
+  logEvent(event);
 
   try {
     // Extract parameters with defaults

@@ -104,8 +104,8 @@ export function createLambda<TEnv>(
       NODE_OPTIONS: '--enable-source-maps',
       // Log level. Do not emit DEBUG in prod environment because it will bloat your CW costs
       POWERTOOLS_LOG_LEVEL: 'DEBUG',
-      // Log incoming event
-      POWERTOOLS_LOGGER_LOG_EVENT: 'true',
+      // Log incoming event (FlowConfigStackProps.logEvents)
+      POWERTOOLS_LOGGER_LOG_EVENT: stack.props.logEvents ? 'true' : 'false',
       ALERT_TOPIC_ARN: props.alertTopic?.topicArn ?? 'N/A',
       ...props.environment,
     },

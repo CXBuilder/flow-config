@@ -12,6 +12,7 @@ jest.mock('@aws-sdk/lib-dynamodb', () => ({
 }));
 
 import { handler } from '../backend/GetConfig';
+import { logger } from '../backend/shared/logger';
 
 describe('GetConfig Handler', () => {
   beforeEach(() => {
@@ -310,5 +311,26 @@ describe('GetConfig Handler', () => {
         'Welcome to our service. How can I help you today?'
       );
     });
+  });
+
+  it('should not write contact data to the log', async () => {
+    // The event itself is logged only when the logEvents prop is on
+    jest.spyOn(logger, 'logEventIfEnabled').mockImplementation(() => undefined);
+    mockSend.mockResolvedValue({ Item: mockFlowConfig });
+    const spies = (['debug', 'info', 'warn', 'error'] as const).map((level) =>
+      jest.spyOn(logger, level)
+    );
+    await handler({
+      Details: {
+        Parameters: { id: 'test-config' },
+        ContactData: {
+          Channel: 'VOICE',
+          CustomerEndpoint: { Address: '+15555550100', Type: 'TELEPHONE_NUMBER' },
+        },
+      },
+    } as never);
+    const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
+    expect(logged).toContain('test-config');
+    expect(logged).not.toContain('+15555550100');
   });
 });

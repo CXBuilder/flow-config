@@ -275,7 +275,7 @@ npm run build          # Full build (CDK + Frontend + Lambdas)
 ```
 
 **Additional Resources:**
-- Uses [Lambda PowerTools](https://docs.powertools.aws.dev/lambda/typescript/latest/) for logging
+- Uses [Lambda PowerTools](https://docs.powertools.aws.dev/lambda/typescript/latest/) for logging. Incoming events are not logged; set the `logEvents` prop to `true` to log them while troubleshooting
 - OpenAPI spec for API Gateway enables client generation in any language
 - Frontend built with React and Amazon CloudScape Design System
 
