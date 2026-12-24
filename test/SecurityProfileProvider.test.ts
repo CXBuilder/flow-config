@@ -138,6 +138,24 @@ describe('SecurityProfileProvider', () => {
       expect(written).toEqual([[other]]);
     });
 
+    test('Delete accepts that the instance is gone, and no other error', async () => {
+      const remove = {
+        ...allow,
+        RequestType: 'Delete',
+        PhysicalResourceId: 'flow-config',
+      } as unknown as CloudFormationCustomResourceEvent;
+      const fail = (name: string) =>
+        connectMock
+          .on(ListSecurityProfilesCommand)
+          .rejects(Object.assign(new Error(name), { name }));
+
+      fail('ResourceNotFoundException');
+      await expect(handler(remove, {} as Context)).resolves.toBeUndefined();
+      await expect(handler(allow, {} as Context)).rejects.toThrow();
+      fail('AccessDeniedException');
+      await expect(handler(remove, {} as Context)).rejects.toThrow();
+    });
+
     test('Delete after a Create that found no security profile changes nothing', async () => {
       const { written } = await send('Delete', [other, app], 'a-request-id');
       expect(written).toEqual([]);

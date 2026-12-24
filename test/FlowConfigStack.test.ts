@@ -84,6 +84,16 @@ describe('FlowConfigStack', () => {
 
   const replicaKeyArn = 'arn:aws:kms:us-west-2:123456789012:key/def';
 
+  it('gives the security profile function time to wait out throttling', () => {
+    const { stack, template } = synth();
+    const fn = stack.node
+      .findChild('SecurityProfileProvider')
+      .node.findChild('HandlerFunction').node.defaultChild as cdk.CfnElement;
+    expect(
+      template.toJSON().Resources[stack.getLogicalId(fn)].Properties.Timeout
+    ).toBe(600);
+  });
+
   describe('table', () => {
     it('keeps its defaults', () => {
       const { template } = synth();

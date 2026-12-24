@@ -1,4 +1,4 @@
-import { CustomResource, RemovalPolicy } from 'aws-cdk-lib';
+import { CustomResource, Duration, RemovalPolicy } from 'aws-cdk-lib';
 import { IRole, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
 import { Function } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
@@ -33,6 +33,8 @@ export class SecurityProfileProvider extends Construct {
 
     this.handler = createLambda(this, 'Handler', {
       role: this.role,
+      // Long, because the function waits while Connect throttles it
+      timeout: Duration.minutes(10),
     });
 
     if (!this.role) {
