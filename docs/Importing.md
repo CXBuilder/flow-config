@@ -79,3 +79,5 @@ Import before the first deployment of the stack.
 The Lambda functions, the API, the Connect associations and the user pool client belong to the stack and are always created.
 
 The stack gives the security profile `Admin` access to its app. If the profile already had that access, deleting the stack leaves it. This holds for access found when the stack is first deployed with version 2.4.0 or later.
+
+Amazon Connect allows most API calls twice a second for the whole account and Region. If other work uses that up, the function that gives this access waits and tries again for up to 10 minutes, and the deployment takes longer.

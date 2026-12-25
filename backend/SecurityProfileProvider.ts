@@ -9,8 +9,9 @@ import { CloudFormationCustomResourceEvent } from 'aws-lambda/trigger/cloudforma
 import { Context } from 'aws-lambda';
 import { AllowApplicationProps } from '../infrastructure/SecurityProfileProvider/SecurityProfileProvider.interface';
 import { logEvent, logger } from './shared/logger';
+import { patient, withDeadline } from './shared/throttling';
 
-const connectClient = new ConnectClient();
+const connectClient = patient(new ConnectClient());
 
 const getProfileId = async (
   instanceId: string,
@@ -117,7 +118,18 @@ const allowApplication = async (event: CloudFormationCustomResourceEvent) => {
     ResourceProperties as unknown as AllowApplicationProps;
   const instanceId = connectInstanceArn.split('/').pop()!;
 
-  const profileArn = await getProfileId(instanceId, securityProfileName);
+  const profileArn = await getProfileId(instanceId, securityProfileName).catch(
+    (error: Error) => {
+      // The instance is gone, and the access with it
+      if (
+        event.RequestType === 'Delete' &&
+        error.name === 'ResourceNotFoundException'
+      ) {
+        return undefined;
+      }
+      throw error;
+    }
+  );
   if (!profileArn) {
     logger.error(
       `Unable to locate security profile named ${securityProfileName}`
@@ -152,7 +164,7 @@ const allowApplication = async (event: CloudFormationCustomResourceEvent) => {
   return { PhysicalResourceId: existed ? preexistingId(namespace) : namespace };
 };
 
-export const handler = async (
+const provide = async (
   event: CloudFormationCustomResourceEvent,
   context: Context
 ) => {
@@ -171,3 +183,5 @@ export const handler = async (
     throw error;
   }
 };
+
+export const handler = withDeadline(provide);
