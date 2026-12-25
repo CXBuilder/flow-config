@@ -13,6 +13,7 @@ const config: JestConfigWithTsJest = {
         tsconfig: {
           outDir: './dist-test',
           rootDir: './',
+          jsx: 'react-jsx',
         },
       },
     ],

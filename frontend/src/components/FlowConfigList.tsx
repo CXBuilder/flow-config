@@ -54,6 +54,8 @@ export default function FlowConfigList() {
       if (result) {
         setFlowConfigs(result.items || []);
       }
+    } catch (error) {
+      console.error('Failed to load flow configurations:', error);
     } finally {
       setLoading(false);
     }
@@ -81,14 +83,14 @@ export default function FlowConfigList() {
         type: 'success',
         message: `Successfully deleted ${selectedItems.length} flow configuration(s)`,
       });
-      setSelectedItems([]);
-      await loadFlowConfigs();
     } catch (err) {
       setAlert({
         type: 'error',
         message: 'Failed to delete flow configuration(s)',
       });
     } finally {
+      setSelectedItems([]);
+      await loadFlowConfigs();
       setDeleting(false);
       setShowDeleteModal(false);
     }
@@ -130,19 +132,6 @@ export default function FlowConfigList() {
 
       const fullFlowConfigs = await Promise.all(exportPromises);
 
-      // Filter out any failed requests
-      const validConfigs = fullFlowConfigs.filter(
-        (config) => config !== null && config !== undefined
-      );
-
-      if (validConfigs.length === 0) {
-        setAlert({
-          type: 'error',
-          message: 'Failed to fetch flow configuration details for export.',
-        });
-        return;
-      }
-
       // Create filename with timestamp and count
       const now = new Date();
       const timestamp = now
@@ -150,10 +139,10 @@ export default function FlowConfigList() {
         .slice(0, 16)
         .replace('T', '-')
         .replace(':', '');
-      const filename = `flow-configs-${validConfigs.length}-items-${timestamp}.json`;
+      const filename = `flow-configs-${fullFlowConfigs.length}-items-${timestamp}.json`;
 
       // Create and download file as simple array
-      const blob = new Blob([JSON.stringify(validConfigs, null, 2)], {
+      const blob = new Blob([JSON.stringify(fullFlowConfigs, null, 2)], {
         type: 'application/json',
       });
       const url = URL.createObjectURL(blob);
@@ -167,7 +156,7 @@ export default function FlowConfigList() {
 
       setAlert({
         type: 'success',
-        message: `Successfully exported ${validConfigs.length} flow configuration(s) to ${filename}`,
+        message: `Successfully exported ${fullFlowConfigs.length} flow configuration(s) to ${filename}`,
       });
     } catch (error) {
       console.error('Export error:', error);

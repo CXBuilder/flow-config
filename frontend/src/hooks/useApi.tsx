@@ -7,7 +7,8 @@ export function useApi() {
   const tokenProvider = useTokenContext();
 
   /**
-   * Utility for calling the api with authentication and basic error handling
+   * Utility for calling the api with authentication and basic error handling.
+   * Alerts the user and rejects when the request fails.
    */
   async function apiFetch<TResult>(
     method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
@@ -36,18 +37,14 @@ export function useApi() {
         return undefined;
       }
 
-      const data = await response.json();
+      const data: any = await response.json();
       if (response.status >= 200 && response.status <= 299) {
         return data as TResult;
-      } else {
-        if (data.message) {
-          setAlert(data.message, 'error');
-        } else {
-          setAlert(`HTTP: ${response.status}. ${data}`, 'error');
-        }
       }
+      throw new Error(data.message || `HTTP: ${response.status}. ${data}`);
     } catch (e) {
       setAlert((e as Error).message, 'error');
+      throw e;
     }
   }
 
